@@ -31,6 +31,8 @@ public class Character_CPU : MonoBehaviour
 
 	private float stuckCheckTimer = 0f;
 	private float lowHpFightTimer = 0f; // ピンチ時に反撃を続けている時間
+	private EffectManager effectManager;
+	private bool isDeadHandled = false; // 死亡処理を1回だけ実行するためのフラグ
 	public float LowHpFightTimer => lowHpFightTimer; // CPUBrainから参照する用
 
 	private void Awake()
@@ -42,6 +44,9 @@ public class Character_CPU : MonoBehaviour
 		movement = GetComponent<CPU_MovementHandler>();
 		attackHandler = GetComponent<CPU_AttackHandler>();
 		playerRef = GetComponent<InputPlayer>();
+
+		GameObject effObj = GameObject.Find("EffectManager");
+		if(effObj!= null ) effectManager = GetComponent<EffectManager>();
 	}
 
 	void Start()
@@ -104,7 +109,8 @@ public class Character_CPU : MonoBehaviour
 
 		if (myStatus == null || myStatus.CurrentHP <= 0 || myStatus.CurrentReason <= 0)
 		{
-			movement?.StopImmediate();
+			//movement?.StopImmediate();
+			HandleDeath();
 			return;
 		}
 
@@ -249,5 +255,40 @@ public class Character_CPU : MonoBehaviour
 		if (attackHandler == null) return;
 		string name = (cpuNormalObject != null) ? cpuNormalObject.name : gameObject.name;
 		attackHandler.HandleAttack(name, targetEnemy, order, myStatus.CharaAnim, rb, animator, cpuNormalObject);
+	}
+
+
+	private void HandleDeath()
+	{
+		if (isDeadHandled) return;
+		isDeadHandled = true;
+
+		movement?.StopImmediate();
+		if (rb != null)
+		{
+			rb.velocity = Vector3.zero;
+			rb.isKinematic = true; // 死体が滑ったり吹っ飛ばないように固定
+		}
+
+		// 当たり判定（コライダー）を無効化
+		foreach (var col in GetComponentsInChildren<Collider>())
+		{
+			col.enabled = false;
+		}
+
+		// エフェクト
+		if (effectManager != null)
+		{
+			effectManager.StopLoopEffect(this.transform);//ループが先に出てたら削除
+			effectManager.PlayEffect("Common", 4, transform.position + Vector3.up * 0.5f,
+			Quaternion.identity, Vector3.one);
+		}
+
+		// モデルを非表示にする（ゲームオブジェクト自体を消すなら gameObject.SetActive(false) など）
+		if (cpuNormalObject != null) cpuNormalObject.SetActive(false);
+		if (cpuReasonObject != null) cpuReasonObject.SetActive(false);
+
+		// 定期索敵を止める
+		CancelInvoke(nameof(SearchForTarget));
 	}
 }
