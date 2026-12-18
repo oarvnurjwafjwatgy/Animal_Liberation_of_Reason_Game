@@ -276,19 +276,32 @@ public class Character_CPU : MonoBehaviour
 			col.enabled = false;
 		}
 
-		// エフェクト
+		// 定期索敵を止める
+		CancelInvoke(nameof(SearchForTarget));
+		
+		// エフェクト関連
+		if (effectManager == null) effectManager = FindAnyObjectByType<EffectManager>();//確実にエフェクトを出す
 		if (effectManager != null)
 		{
 			effectManager.StopLoopEffect(this.transform);//ループが先に出てたら削除
-			effectManager.PlayEffect("Common", 4, transform.position + Vector3.up * 0.5f,
-			Quaternion.identity, Vector3.one);
+			effectManager.PlayEffect("Common", 4, transform.position, transform.rotation, Vector3.one);
 		}
 
-		// モデルを非表示にする（ゲームオブジェクト自体を消すなら gameObject.SetActive(false) など）
-		if (cpuNormalObject != null) cpuNormalObject.SetActive(false);
-		if (cpuReasonObject != null) cpuReasonObject.SetActive(false);
+		// 倒れるモーション
+		if (animator != null) animator.SetInteger("State", 2);
+		else
+		{
+			// Animatorを取得出来てない場合の保険
+			if (effectManager != null)
+			{
+				effectManager.PlayEffect("Common", 4, transform.position, transform.rotation, Vector3.one);
+				
+				// モデルを非表示にする
+				if (cpuNormalObject != null) cpuNormalObject.SetActive(false);
+				if (cpuReasonObject != null) cpuReasonObject.SetActive(false);
+			}
+		}
 
-		// 定期索敵を止める
-		CancelInvoke(nameof(SearchForTarget));
+
 	}
 }
