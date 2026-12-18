@@ -78,4 +78,37 @@ public class CPU_TargetSearcher : MonoBehaviour
 		}
 		return nearest;
 	}
+
+
+	//Œ»Ý‚Ìƒ^[ƒQƒbƒgˆÈŠO‚©‚ç•Ê‚Ì“G‚ÉØ‚è‘Ö‚¦’T‚·ˆ—
+	public bool TrySwitchToOtherEnemy(Transform currentTarget)
+	{
+		if(allPlayers ==null||allPlayers.Count==0) return false;
+
+		Transform otherTarget = null;
+		float closestDistance = float.MaxValue;
+
+		foreach (var p in allPlayers)
+		{
+			if (p == null || p.IsDead) continue;
+			if (p.transform == this.gameObject) continue;
+			if(p.transform == currentTarget) continue;// ¡‘_‚Á‚Ä‚¢‚é“G‚ÍœŠO
+
+			float distance = Vector3.Distance(transform.position, p.transform.position);
+			if (distance > searchLimitRange) continue;
+
+			if (distance < closestDistance)
+			{
+				closestDistance = distance;
+				otherTarget = p.transform;
+			}
+		}
+
+		if (otherTarget != null)
+		{
+			targetEnemy = otherTarget;
+			return true;
+		}
+		return false;
+	}
 }

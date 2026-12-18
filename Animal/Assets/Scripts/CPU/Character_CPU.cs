@@ -33,7 +33,21 @@ public class Character_CPU : MonoBehaviour
 	private float lowHpFightTimer = 0f; // ピンチ時に反撃を続けている時間
 	private EffectManager effectManager;
 	private bool isDeadHandled = false; // 死亡処理を1回だけ実行するためのフラグ
+
+	[Header("CPU思考バランス設定")]
+	[SerializeField] private float decisionInterval = 4.0f; // 攻撃中に気まぐれ判定を行う間隔（秒）
+	[SerializeField, Range(0f, 1f)] private float nutSwitchChance = 0.30f;   // 木の実に戻る確率
+	[SerializeField, Range(0f, 1f)] private float enemySwitchChance = 0.35f; // 別の敵へ切り替える確率
+	[SerializeField] private float nutFocusDuration = 3.0f;					 // 木の実優先を続ける時間（秒）
+	[SerializeField, Range(0.05f, 0.9f)]
+	private float revertDamageRatio = 0.25f; // 解放中にこの割合のHPを削られたら通常に戻る
+
+	private float decisionTimer = 0f;
+	private float nutFocusTimer = 0f;
+	private int hpAtModeChange = -1; // 理性解放した瞬間のHP
+	public bool IsFocusingNut => nutFocusTimer > 0f; // CPUBrainから参照する用
 	public float LowHpFightTimer => lowHpFightTimer; // CPUBrainから参照する用
+	private float targetLockTimer = 0f;
 
 	private void Awake()
 	{
@@ -134,6 +148,48 @@ public class Character_CPU : MonoBehaviour
 		}
 		else lowHpFightTimer = 0f;
 
+		// 理性解放中に一定以上ダメージを受けたら通常状態に戻る
+		if (myStatus.GetMode() == ChangeMode.SPSIAL_ANIMAL && hpAtModeChange > 0)
+		{
+			int damageTaken = hpAtModeChange - myStatus.CurrentHP;
+			float revertThreshold = myStatus.MaxHP * revertDamageRatio;
+			if (damageTaken >= revertThreshold) PerformModeChange();
+		}
+
+		// 木の実優先タイマーの減算
+		if (nutFocusTimer > 0f)
+		{
+			nutFocusTimer -= Time.deltaTime;
+			if (targetNut == null) nutFocusTimer = 0f; // 途中で木の実がなくなったら即解除
+		}
+		else if (targetEnemy != null)
+		{
+			// 攻撃（敵追跡）が一定時間続いたら、気まぐれ判定を行う
+			decisionTimer += Time.deltaTime;
+			if (decisionTimer >= decisionInterval)
+			{
+				decisionTimer = 0f;
+				float roll = Random.value;
+
+				if (targetNut != null && roll < nutSwitchChance)
+				{
+					nutFocusTimer = nutFocusDuration; // 一定確率で木の実摂取へ切り替え
+				}
+				else if (roll < nutSwitchChance + enemySwitchChance)
+				{
+					// 一定確率で別の敵を狙いに行く
+					if (searcher != null && searcher.TrySwitchToOtherEnemy(targetEnemy))
+					{
+						targetEnemy = searcher.TargetEnemy;
+					}
+				}
+			}
+		}
+		else
+		{
+			decisionTimer = 0f;
+		}
+
 		// 判断
 		CPUOrder currentOrder = CPUBrain.Think(myStatus, this, nuts);
 
@@ -142,7 +198,10 @@ public class Character_CPU : MonoBehaviour
 		bool inRange = (hasTrueEnemy && Vector3.Distance(transform.position, targetEnemy.position) < 2.5f);
 
 		// 移動か攻撃か、どちらか一つだけを行う
-		if (inRange && currentOrder == CPUOrder.Attack) PerformAttack(currentOrder);
+		//if (inRange && currentOrder == CPUOrder.Attack) PerformAttack(currentOrder);
+		//else PerformMovement(currentOrder);
+		bool canAttack = inRange && currentOrder == CPUOrder.Attack && !IsFocusingNut;
+		if (canAttack) PerformAttack(currentOrder);
 		else PerformMovement(currentOrder);
 	}
 
@@ -333,6 +392,9 @@ public class Character_CPU : MonoBehaviour
 		myStatus.GetModeChange();
 
 		bool isSpecial = (myStatus.GetMode() == ChangeMode.SPSIAL_ANIMAL);// 理性開放
+
+		// 解放した瞬間のHPを記録。戻った時はリセット(思考用)
+		hpAtModeChange = isSpecial ? myStatus.CurrentHP : -1;
 		if (cpuNormalObject != null) cpuNormalObject.SetActive(!isSpecial);
 		if (cpuReasonObject != null) cpuReasonObject.SetActive(isSpecial);
 

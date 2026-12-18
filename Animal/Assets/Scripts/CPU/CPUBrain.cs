@@ -17,6 +17,9 @@ public class CPUBrain
 		//【絶対条件】 デッドゾーンに入ったら逃げる
 		if (cpu.isInsideDamageZone) return CPUOrder.EscapeDeadZone;
 
+		// 気まぐれで「木の実摂取」を選んでいる間は木の実を優先する
+		if (cpu.IsFocusingNut && cpu.targetNut != null) return CPUOrder.SearchNut;
+
 		// ターゲットがいないなら、木の実を探す
 		if (cpu.targetEnemy == null)
 		{
