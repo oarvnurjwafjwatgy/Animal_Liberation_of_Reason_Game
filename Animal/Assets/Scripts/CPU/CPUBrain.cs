@@ -47,7 +47,7 @@ public class CPUBrain
 		{
 			if (status.CurrentReason >= status.MaxReason && status.GetMode() == Mode.ANIMAL)
 			{
-				status.GetModeChange();
+				cpu.PerformModeChange(); //—«ŠJ•úˆ—
 				return CPUOrder.Attack;
 			}
 			else

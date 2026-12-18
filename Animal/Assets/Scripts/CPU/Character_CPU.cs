@@ -46,7 +46,7 @@ public class Character_CPU : MonoBehaviour
 		playerRef = GetComponent<InputPlayer>();
 
 		GameObject effObj = GameObject.Find("EffectManager");
-		if(effObj!= null ) effectManager = GetComponent<EffectManager>();
+		if (effObj != null) effectManager = GetComponent<EffectManager>();
 	}
 
 	void Start()
@@ -257,7 +257,7 @@ public class Character_CPU : MonoBehaviour
 		attackHandler.HandleAttack(name, targetEnemy, order, myStatus.CharaAnim, rb, animator, cpuNormalObject);
 	}
 
-
+	// 倒れた際の処理
 	private void HandleDeath()
 	{
 		if (isDeadHandled) return;
@@ -278,7 +278,7 @@ public class Character_CPU : MonoBehaviour
 
 		// 定期索敵を止める
 		CancelInvoke(nameof(SearchForTarget));
-		
+
 		// エフェクト関連
 		if (effectManager == null) effectManager = FindAnyObjectByType<EffectManager>();//確実にエフェクトを出す
 		if (effectManager != null)
@@ -295,13 +295,48 @@ public class Character_CPU : MonoBehaviour
 			if (effectManager != null)
 			{
 				effectManager.PlayEffect("Common", 4, transform.position, transform.rotation, Vector3.one);
-				
+
 				// モデルを非表示にする
 				if (cpuNormalObject != null) cpuNormalObject.SetActive(false);
 				if (cpuReasonObject != null) cpuReasonObject.SetActive(false);
 			}
 		}
+	}
 
 
+	// 理性開放:通常の切り替えシステム
+	public void PerformModeChange()
+	{
+		if (myStatus == null) return;
+
+		// 変身エフェクト
+		if (effectManager == null) effectManager = FindObjectOfType<EffectManager>();
+		if (effectManager != null)
+		{
+			effectManager.PlayEffect("Common", 0, transform.position, transform.rotation,
+			new Vector3(2.0f, 2.0f, 2.0f), this.transform); //エフェクト呼び出し
+		}
+
+		// 動物ごとの変身SE
+		if (AudioManager.Instance != null)
+		{
+			switch (myStatus.CharaAnim)
+			{
+				case CharaType.LION: AudioManager.Instance.PlaySEByIndex(8, 1.5f); break;
+				case CharaType.OSTRICH: AudioManager.Instance.PlaySEByIndex(9, 1.5f); break;
+				case CharaType.RHINOCELOS: AudioManager.Instance.PlaySEByIndex(10, 1.5f); break;
+				case CharaType.RATEL: AudioManager.Instance.PlaySEByIndex(11, 1.5f); break;
+			}
+		}
+
+		// ステータス側のモード変更
+		myStatus.GetModeChange();
+
+		bool isSpecial = (myStatus.GetMode() == ChangeMode.SPSIAL_ANIMAL);// 理性開放
+		if (cpuNormalObject != null) cpuNormalObject.SetActive(!isSpecial);
+		if (cpuReasonObject != null) cpuReasonObject.SetActive(isSpecial);
+
+		GameObject activeModel = isSpecial ? cpuReasonObject : cpuNormalObject;
+		if(activeModel != null) animator = activeModel.GetComponentInChildren<Animator>();
 	}
 }
